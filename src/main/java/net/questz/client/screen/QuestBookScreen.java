@@ -98,6 +98,7 @@ public class QuestBookScreen extends Screen {
     private int nextPageX;
     private boolean pagesVisible;
     private ButtonWidget lineStyleButton;
+    private ButtonWidget centerButton;
     private List<LineRouter.Route> cachedRoutes = List.of();
     private float hoverAlpha;
     private int cachedRoutesKey;
@@ -132,6 +133,9 @@ public class QuestBookScreen extends Screen {
             x -= 4;
         }
         x -= BUTTON_HEIGHT;
+        this.centerButton = this.addDrawableChild(ButtonWidget.builder(Text.literal("C"), button -> this.centerOnQuests())
+                .dimensions(x, TOP_BUTTON_Y, BUTTON_HEIGHT, BUTTON_HEIGHT).tooltip(Tooltip.of(Text.translatable("gui.questz.center"))).build());
+        x -= 4 + BUTTON_HEIGHT;
         this.lineStyleButton = this.addDrawableChild(ButtonWidget.builder(Text.empty(), button -> this.toggleLineStyle())
                 .dimensions(x, TOP_BUTTON_Y, BUTTON_HEIGHT, BUTTON_HEIGHT).build());
         x -= 4 + ICON_SIZE;
@@ -256,22 +260,42 @@ public class QuestBookScreen extends Screen {
     private View getView(Chapter chapter) {
         return VIEWS.computeIfAbsent(chapter.id(), id -> {
             View view = new View();
-            double minX = 0.0D, maxX = 0.0D, minY = 0.0D, maxY = 0.0D;
-            boolean first = true;
-            for (Quest quest : chapter.quests()) {
-                minX = first ? quest.x() : Math.min(minX, quest.x());
-                maxX = first ? quest.x() : Math.max(maxX, quest.x());
-                minY = first ? quest.y() : Math.min(minY, quest.y());
-                maxY = first ? quest.y() : Math.max(maxY, quest.y());
-                first = false;
-            }
+            Quest first = chapter == this.chapter && !this.visibleQuests.isEmpty() ? this.visibleQuests.getFirst() : null;
+            double x = first != null ? this.getX(first) : 0.0D;
+            double y = first != null ? this.getY(first) : 0.0D;
+            this.centerView(view, x, x, y, y, false);
+            return view;
+        });
+    }
+
+    private void centerView(View view, double minX, double maxX, double minY, double maxY, boolean fit) {
+        if (fit) {
             double contentWidth = (maxX - minX) * GRID + GRID * 2;
             double contentHeight = (maxY - minY) * GRID + GRID * 2;
             view.scale = MathHelper.clamp((float) Math.min(this.mapWidth() / contentWidth, this.mapHeight() / contentHeight), getMinScale(), 1.0F);
-            view.originX = this.mapWidth() / 2.0D / view.scale - (minX + maxX) / 2.0D * GRID;
-            view.originY = this.mapHeight() / 2.0D / view.scale - (minY + maxY) / 2.0D * GRID;
-            return view;
-        });
+        } else {
+            view.scale = 1.0F;
+        }
+        view.originX = this.mapWidth() / 2.0D / view.scale - (minX + maxX) / 2.0D * GRID;
+        view.originY = this.mapHeight() / 2.0D / view.scale - (minY + maxY) / 2.0D * GRID;
+    }
+
+    private void centerOnQuests() {
+        if (this.chapter == null) {
+            return;
+        }
+        double minX = 0.0D, maxX = 0.0D, minY = 0.0D, maxY = 0.0D;
+        boolean first = true;
+        for (Quest quest : this.visibleQuests) {
+            double x = this.getX(quest);
+            double y = this.getY(quest);
+            minX = first ? x : Math.min(minX, x);
+            maxX = first ? x : Math.max(maxX, x);
+            minY = first ? y : Math.min(minY, y);
+            maxY = first ? y : Math.max(maxY, y);
+            first = false;
+        }
+        this.centerView(this.getView(this.chapter), minX, maxX, minY, maxY, true);
     }
 
     private boolean isInMap(double mouseX, double mouseY) {
@@ -331,6 +355,8 @@ public class QuestBookScreen extends Screen {
         }
         this.updateLineStyleButton();
         this.lineStyleButton.render(context, mouseX, mouseY, delta);
+        this.centerButton.visible = this.chapter != null;
+        this.centerButton.render(context, mouseX, mouseY, delta);
         if (this.menu != null) {
             this.menu.render(context, this.textRenderer, mouseX, mouseY);
         } else {

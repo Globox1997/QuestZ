@@ -25,6 +25,7 @@
     "gui.questz.repeatable": "Repeatable, completed %sx",
     "gui.questz.page.previous": "Previous page (%s/%s)",
     "gui.questz.page.next": "Next page (%s/%s)",
+    "gui.questz.center": "Show all quests",
     "gui.questz.team": "Team",
     "gui.questz.team.name": "Party name",
     "gui.questz.team.label.create": "Create a party",
