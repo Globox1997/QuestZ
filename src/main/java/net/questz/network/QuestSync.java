@@ -34,6 +34,7 @@ public class QuestSync {
         PayloadTypeRegistry.playS2C().register(TaskProgressPacket.PACKET_ID, TaskProgressPacket.PACKET_CODEC);
         PayloadTypeRegistry.playS2C().register(QuestStatePacket.PACKET_ID, QuestStatePacket.PACKET_CODEC);
         PayloadTypeRegistry.playS2C().register(ChapterRemovePacket.PACKET_ID, ChapterRemovePacket.PACKET_CODEC);
+        PayloadTypeRegistry.playS2C().register(WorldChangesPacket.PACKET_ID, WorldChangesPacket.PACKET_CODEC);
         PayloadTypeRegistry.playC2S().register(QuestActionPacket.PACKET_ID, QuestActionPacket.PACKET_CODEC);
         PayloadTypeRegistry.playC2S().register(EditQuestPacket.PACKET_ID, EditQuestPacket.PACKET_CODEC);
         PayloadTypeRegistry.playC2S().register(DeleteQuestPacket.PACKET_ID, DeleteQuestPacket.PACKET_CODEC);
@@ -79,7 +80,11 @@ public class QuestSync {
         });
         QuestzEvents.CHAPTER_CHANGED.register((server, chapterId, chapter) -> {
             CustomPayload packet = chapter != null ? new ChapterSyncPacket(chapter) : new ChapterRemovePacket(chapterId);
-            server.getPlayerManager().getPlayerList().forEach(player -> send(player, packet));
+            WorldChangesPacket changes = new WorldChangesPacket(QuestBookManager.getWorldChanges());
+            server.getPlayerManager().getPlayerList().forEach(player -> {
+                send(player, packet);
+                send(player, changes);
+            });
         });
         QuestzEvents.TEAM_CHANGED.register((server, player, previous, current) -> sendTeam(player));
         QuestzEvents.TEAM_INVITED.register((server, player, party) -> sendTeam(player));
@@ -127,6 +132,7 @@ public class QuestSync {
         for (Chapter chapter : QuestBookManager.getBook().getChapters()) {
             send(player, new ChapterSyncPacket(chapter));
         }
+        send(player, new WorldChangesPacket(QuestBookManager.getWorldChanges()));
     }
 
     public static void sendTeam(ServerPlayerEntity player) {

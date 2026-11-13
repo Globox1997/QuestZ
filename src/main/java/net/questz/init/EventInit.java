@@ -24,6 +24,12 @@ public class EventInit {
 
     public static void init() {
         ServerLifecycleEvents.SERVER_STARTING.register(QuestBookManager::load);
+        ServerLifecycleEvents.END_DATA_PACK_RELOAD.register((server, resourceManager, success) -> {
+            if (success) {
+                QuestBookManager.load(server);
+                QuestEngine.checkOnlineTeams(server);
+            }
+        });
         ServerLifecycleEvents.SERVER_STOPPED.register(server -> {
             QuestBookManager.unload();
             TeamManager.clearInvites();

@@ -19,7 +19,6 @@ import net.minecraft.text.MutableText;
 import net.minecraft.text.Text;
 import net.minecraft.util.Formatting;
 import net.minecraft.util.UserCache;
-import net.minecraft.util.WorldSavePath;
 import net.questz.book.Chapter;
 import net.questz.book.Quest;
 import net.questz.book.QuestBook;
@@ -30,7 +29,6 @@ import net.questz.task.Task;
 import net.questz.tracking.TaskTracker;
 import org.jetbrains.annotations.Nullable;
 
-import java.nio.file.Path;
 import java.util.*;
 import java.util.stream.Collectors;
 
@@ -44,6 +42,15 @@ public class QuestzCommand {
     private static final SuggestionProvider<ServerCommandSource> QUEST_SUGGESTIONS = (context, builder) ->
             CommandSource.suggestMatching(QuestBookManager.getBook().getQuests().stream().map(Quest::id), builder);
 
+    private static final SuggestionProvider<ServerCommandSource> WORLD_CHAPTER_SUGGESTIONS = (context, builder) ->
+            CommandSource.suggestMatching(QuestStorage.getWorldChapterIds(context.getSource().getServer()), builder);
+
+    private static final SuggestionProvider<ServerCommandSource> PACK_CHAPTER_SUGGESTIONS = (context, builder) ->
+            CommandSource.suggestMatching(QuestBookManager.getBase().keySet(), builder);
+
+    private static final SuggestionProvider<ServerCommandSource> PACK_QUEST_SUGGESTIONS = (context, builder) ->
+            CommandSource.suggestMatching(QuestBookManager.getBase().values().stream().flatMap(chapter -> chapter.quests().stream()).map(Quest::id), builder);
+
     private static final SuggestionProvider<ServerCommandSource> INVITE_SUGGESTIONS = (context, builder) -> {
         ServerPlayerEntity player = context.getSource().getPlayer();
         if (player == null) {
@@ -56,7 +63,14 @@ public class QuestzCommand {
     public static void register(CommandDispatcher<ServerCommandSource> dispatcher) {
         dispatcher.register(literal("questz")
                 .then(literal("reload").requires(source -> source.hasPermissionLevel(2)).executes(QuestzCommand::reload))
-                .then(literal("import").requires(source -> source.hasPermissionLevel(2)).then(literal("default").executes(QuestzCommand::importDefaults)))
+                .then(literal("export").requires(source -> source.hasPermissionLevel(4))
+                        .executes(context -> export(context, null))
+                        .then(literal("chapter").then(argument("chapter", StringArgumentType.word()).suggests(WORLD_CHAPTER_SUGGESTIONS)
+                                .executes(context -> export(context, StringArgumentType.getString(context, "chapter"))))))
+                .then(literal("revert").requires(source -> source.hasPermissionLevel(2))
+                        .then(literal("all").executes(QuestzCommand::revertAll))
+                        .then(literal("chapter").then(argument("chapter", StringArgumentType.word()).suggests(PACK_CHAPTER_SUGGESTIONS).executes(QuestzCommand::revertChapter)))
+                        .then(literal("quest").then(argument("quest", StringArgumentType.word()).suggests(PACK_QUEST_SUGGESTIONS).executes(QuestzCommand::revertQuest))))
                 .then(literal("quest").requires(source -> source.hasPermissionLevel(2))
                         .then(literal("list")
                                 .executes(context -> listQuests(context, context.getSource().getPlayerOrThrow()))
@@ -133,36 +147,72 @@ public class QuestzCommand {
         QuestEngine.checkOnlineTeams(server);
 
         context.getSource().sendFeedback(() -> Text.translatable("command.questz.reload", book.getChapters().size(), book.getQuests().size()), true);
-        if (!book.getProblems().isEmpty()) {
-            context.getSource().sendFeedback(() -> Text.translatable("command.questz.reload.problems", book.getProblems().size()).formatted(Formatting.GOLD), false);
+        List<String> problems = QuestBookManager.getProblems();
+        if (!problems.isEmpty()) {
+            context.getSource().sendFeedback(() -> Text.translatable("command.questz.reload.problems", problems.size()).formatted(Formatting.GOLD), false);
         }
         return book.getQuests().size();
     }
 
-    private static int importDefaults(CommandContext<ServerCommandSource> context) {
+    private static int export(CommandContext<ServerCommandSource> context, @Nullable String chapterId) {
         MinecraftServer server = context.getSource().getServer();
-        if (!QuestStorage.hasDefaults()) {
-            context.getSource().sendError(Text.translatable("command.questz.import.missing", QuestStorage.getDefaultDirectory().toString()));
+        QuestStorage.ExportResult result = QuestBookManager.export(server, chapterId);
+        if (result == null) {
+            context.getSource().sendError(Text.translatable("command.questz.export.failed"));
             return 0;
         }
-        Path backup = QuestStorage.importDefaults(server);
-        if (backup == null) {
-            context.getSource().sendError(Text.translatable("command.questz.import.failed"));
+        if (result.chapters() == 0) {
+            context.getSource().sendError(Text.translatable("command.questz.export.nothing"));
             return 0;
         }
-        QuestBookManager.load(server);
         QuestEngine.checkOnlineTeams(server);
-        QuestBook book = QuestBookManager.getBook();
-        Path worldFolder = server.getSavePath(WorldSavePath.ROOT);
-        String backupName = worldFolder.toAbsolutePath().normalize().relativize(backup.toAbsolutePath().normalize()).toString();
-        context.getSource().sendFeedback(() -> Text.translatable("command.questz.import.success", book.getChapters().size(), book.getQuests().size()), true);
-        if (!backup.equals(QuestStorage.getChapterDirectory(server))) {
-            context.getSource().sendFeedback(() -> Text.translatable("command.questz.import.backup", backupName), false);
+        String folder = QuestStorage.getGlobalDirectory().toAbsolutePath().normalize().toString();
+        context.getSource().sendFeedback(() -> Text.translatable("command.questz.export.success", result.chapters(), folder), true);
+        if (result.backup() != null) {
+            String backup = result.backup().toAbsolutePath().normalize().toString();
+            context.getSource().sendFeedback(() -> Text.translatable("command.questz.export.backup", backup), false);
         }
-        if (!book.getProblems().isEmpty()) {
-            context.getSource().sendFeedback(() -> Text.translatable("command.questz.reload.problems", book.getProblems().size()).formatted(Formatting.GOLD), false);
+        return result.chapters();
+    }
+
+    private static int revertAll(CommandContext<ServerCommandSource> context) {
+        MinecraftServer server = context.getSource().getServer();
+        int reverted = QuestBookManager.revertAll(server);
+        QuestEngine.checkOnlineTeams(server);
+        context.getSource().sendFeedback(() -> Text.translatable("command.questz.revert.all", reverted), true);
+        return reverted;
+    }
+
+    private static int revertChapter(CommandContext<ServerCommandSource> context) {
+        MinecraftServer server = context.getSource().getServer();
+        String chapterId = StringArgumentType.getString(context, "chapter");
+        if (!QuestBookManager.getBase().containsKey(chapterId)) {
+            context.getSource().sendError(Text.translatable("command.questz.revert.not_in_pack", chapterId));
+            return 0;
         }
-        return book.getChapters().size();
+        if (!QuestBookManager.revertChapter(server, chapterId)) {
+            context.getSource().sendError(Text.translatable("editor.questz.error.save"));
+            return 0;
+        }
+        QuestEngine.checkOnlineTeams(server);
+        context.getSource().sendFeedback(() -> Text.translatable("command.questz.revert.chapter", chapterId), true);
+        return 1;
+    }
+
+    private static int revertQuest(CommandContext<ServerCommandSource> context) {
+        MinecraftServer server = context.getSource().getServer();
+        String questId = StringArgumentType.getString(context, "quest");
+        if (QuestBookManager.getBaseChapterOf(questId) == null) {
+            context.getSource().sendError(Text.translatable("command.questz.revert.not_in_pack", questId));
+            return 0;
+        }
+        if (!QuestBookManager.revertQuest(server, questId)) {
+            context.getSource().sendError(Text.translatable("editor.questz.error.save"));
+            return 0;
+        }
+        QuestEngine.checkOnlineTeams(server);
+        context.getSource().sendFeedback(() -> Text.translatable("command.questz.revert.quest", questId), true);
+        return 1;
     }
 
     private static int listQuests(CommandContext<ServerCommandSource> context, ServerPlayerEntity player) {

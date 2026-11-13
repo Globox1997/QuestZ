@@ -13,6 +13,8 @@ import net.questz.network.packet.QuestStatePacket;
 import net.questz.network.packet.TeamSyncPacket;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.Map;
+
 @Environment(EnvType.CLIENT)
 public class ClientQuestData {
 
@@ -23,6 +25,7 @@ public class ClientQuestData {
     });
 
     private static QuestBook book = QuestBook.EMPTY;
+    private static Map<String, Boolean> worldChanges = Map.of();
     private static int revision;
     @Nullable
     private static ClientTeam team;
@@ -41,6 +44,15 @@ public class ClientQuestData {
     }
 
     @Nullable
+    public static void setWorldChanges(Map<String, Boolean> changes) {
+        worldChanges = Map.copyOf(changes);
+    }
+
+    @Nullable
+    public static Boolean getWorldChange(String questId) {
+        return worldChanges.get(questId);
+    }
+
     public static ClientTeam getTeam() {
         return team;
     }
@@ -87,6 +99,7 @@ public class ClientQuestData {
 
     public static void clear() {
         book = QuestBook.EMPTY;
+        worldChanges = Map.of();
         team = null;
         changed();
     }

@@ -67,6 +67,8 @@ public class QuestBookScreen extends Screen {
     public static final int GRID = 28;
     private static final float MAX_SCALE = 1.5F;
     private static final float[] NO_TINT = {1.0F, 1.0F, 1.0F, 1.0F};
+    private static final int WORLD_CHANGED_COLOR = 0xFFFFAA00;
+    private static final int WORLD_ADDED_COLOR = 0xFF55FF55;
     private static final float[] HIDDEN_TINT = {0.6F, 0.6F, 1.0F, 0.6F};
     private static final float[] LOCKED_TINT = {0.45F, 0.45F, 0.45F, 1.0F};
 
@@ -614,6 +616,12 @@ public class QuestBookScreen extends Screen {
         if (quest.repeatable()) {
             matrices.translate(0.0F, 0.0F, 200.0F);
             QuestzGui.drawIcon(context, QuestzGui.REFRESH, 6, 6, 8, true);
+        }
+        Boolean added = this.isEditing() ? ClientQuestData.getWorldChange(quest.id()) : null;
+        if (added != null) {
+            matrices.translate(0.0F, 0.0F, 200.0F);
+            context.fill(-13, 8, -8, 13, 0xFF000000);
+            context.fill(-12, 9, -9, 12, added ? WORLD_ADDED_COLOR : WORLD_CHANGED_COLOR);
         }
         matrices.pop();
     }

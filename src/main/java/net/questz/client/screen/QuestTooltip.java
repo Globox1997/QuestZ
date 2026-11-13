@@ -15,6 +15,7 @@ import net.minecraft.util.Language;
 import net.minecraft.util.math.MathHelper;
 import net.questz.book.Quest;
 import net.questz.book.QuestBook;
+import net.questz.client.ClientQuestData;
 import net.questz.progress.ProgressView;
 import net.questz.progress.QuestEngine;
 import net.questz.task.Task;
@@ -81,6 +82,10 @@ public class QuestTooltip {
         if (editing) {
             if (hidden) {
                 lines.add(Text.translatable("gui.questz.editor.hidden").formatted(Formatting.BLUE).asOrderedText());
+            }
+            Boolean added = ClientQuestData.getWorldChange(quest.id());
+            if (added != null) {
+                lines.add(Text.translatable(added ? "gui.questz.editor.world_added" : "gui.questz.editor.world_changed").formatted(added ? Formatting.GREEN : Formatting.GOLD).asOrderedText());
             }
             lines.add(Text.literal(quest.id()).formatted(Formatting.DARK_GRAY).asOrderedText());
         }

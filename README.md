@@ -8,17 +8,34 @@ QuestZ is a mod built for the [Fabric Loader](https://fabricmc.net/). It require
 QuestZ is licensed under MIT.
 
 ### Quest files
+Quests are usually created with the in-game editor, but they can also be written by hand as JSON files, one file per chapter.  
+Chapters are loaded from three places, later ones change the earlier ones:
+1. Datapacks and mods at ```data\NAMESPACE\questz\chapter\YOURFILE.json```
+2. The game folder at ```questz\chapters\YOURFILE.json```, for modpacks
+3. The world folder at ```WORLDFOLDER\questz\chapters\CHAPTERID.json```, this is where the in-game editor saves
 
-Quests are usually created with the in-game editor, but they can also be written by hand as JSON files.  
-Quests are at ```WORLDFOLDER\questz\chapters\CHAPTERID.json```
+Files with the same chapter `id` get merged: header fields like `title` and quests with the same `id` get replaced, new quests get added.  
+`"removed_quests": ["questid"]` removes quests of earlier files and `"removed": true` removes the whole chapter.  
+Run `/questz reload` or `/reload` after changing a file.
 
 - Texts like `title` and `description` can be a plain string like `"Wood"`, a translation key like `{"translate": "quest.mymod.wood"}` or any other text component.  
 - Items are written like `{"id": "minecraft:diamond_sword"}`. Components can be added like `{"id": "minecraft:diamond_sword", "components": {"minecraft:damage": 10}}`.  
 - Fields for blocks, entities, items, biomes and structures accept one id, a tag starting with `#` like `"#minecraft:logs"` or a list like `["minecraft:zombie", "minecraft:husk"]`.
 
 #### Modpacks
-To ship quests with a modpack, put the chapter files into ```config\questz\default\```
-Every new world copies them into its own `questz\chapters` folder on the first start, after that the world keeps its own copy which can be edited in-game.
+Modpacks ship their quests in the ```questz\chapters``` folder of the game folder.  
+Every world uses the current files of this folder, so a modpack update also updates the quests of existing worlds.  
+Changes made in-game are saved in the world folder and only contain what got changed, so pack updates still reach all quests which were not changed in that world.  
+In edit mode, the tooltip of a quest shows if it got changed in this world (orange marker) or only exists in this world (green marker).  
+Progress is kept for quests whose ids stay the same.
+
+To create or update the quests of a modpack:
+1. Start a world in the modpack instance and edit the quests in-game
+2. Run `/questz export`, the complete chapters get written into the `questz\chapters` folder of the instance and the world changes get removed
+3. Export the modpack in the launcher and make sure the `questz` folder is selected, most launchers only select folders like `config` and `mods` by default
+
+The previous files of the `questz\chapters` folder are moved to `questz\backups` on every export.  
+Chapters which come from a mod or datapack are not copied completely, only the changes of the modpack get written, so updates of the mod still arrive.
 
 #### Chapter
 A chapter requires:
@@ -188,8 +205,11 @@ Every reward requires an `id` and a `type`. All rewards accept `team_reward` (bo
 `/questz reload`
 - Load all quest files of the world again
 
-`/questz import default`
-- Replace the quest book of the world with the default quest book from `config\questz\default`
+`/questz export` and `/questz export chapter chapter`
+- Write the quest changes of this world into the `questz\chapters` folder of the game folder, requires permission level 4 (singleplayer with cheats or the server owner)
+
+`/questz revert all`, `/questz revert chapter chapter` and `/questz revert quest quest`
+- Undo the changes made in this world and use the version of the datapack or modpack again
 
 `/questz quest complete quest [player]` and `/questz quest reset quest [player]`
 - Complete or reset one quest for the team of the player

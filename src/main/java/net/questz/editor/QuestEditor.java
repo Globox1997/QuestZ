@@ -134,10 +134,12 @@ public class QuestEditor {
 
     private static Map<String, Chapter> removeDependencyReferences(QuestBook book, Set<String> removedQuests) {
         Map<String, Chapter> changed = new LinkedHashMap<>();
+        Set<String> packQuests = new HashSet<>();
+        QuestBookManager.getBase().values().forEach(chapter -> chapter.quests().forEach(quest -> packQuests.add(quest.id())));
         for (Chapter chapter : book.getChapters()) {
             Chapter current = chapter;
             for (Quest quest : chapter.quests()) {
-                if (quest.dependencies().stream().anyMatch(removedQuests::contains)) {
+                if (!packQuests.contains(quest.id()) && quest.dependencies().stream().anyMatch(removedQuests::contains)) {
                     current = current.withQuest(quest.withDependencies(quest.dependencies().stream().filter(id -> !removedQuests.contains(id)).toList()));
                 }
             }
