@@ -1,6 +1,6 @@
 ### Added:
-- Way to provide quests in modpacks
+- Quest centering button
 ### Fixed:
 - 
 ### Changed:
-- 
+- Changed quest providing system
